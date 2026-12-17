@@ -1,0 +1,63 @@
+:root {
+	--ink: #14161e;
+	--muted: #5b6075;
+	--faint: #a7adc2;
+	--ground: #f3f4f8;
+	--card: #fff;
+	--line: #e2e4ec;
+	--rule: #eceef4;
+	--well: #eef0f6;
+	--accent: #2540e8;
+	--orange: #f29a3f;
+	--good-bg: #e3f4ea;
+	--good: #146c3a;
+	--warn: #9a5b00;
+	--warn-bg: #fdf0dc;
+	--bad: #b42318;
+	color-scheme: light;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	background: var(--ground);
+	color: var(--ink);
+	font-family:
+		Inter,
+		system-ui,
+		-apple-system,
+		'Segoe UI',
+		Roboto,
+		sans-serif;
+	font-size: 14px;
+	line-height: 20px;
+	font-variant-numeric: tabular-nums;
+}
+
+a {
+	color: var(--accent);
+	text-decoration: none;
+}
+
+a:hover {
+	text-decoration: underline;
+}
+
+button {
+	font: inherit;
+}
+
+.mono {
+	font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.muted {
+	color: var(--muted);
+}
+
+.small {
+	font-size: 12px;
+}

@@ -1,0 +1,630 @@
+<script lang="ts">
+	import Linje from '#lib/components/Linje.svelte';
+	import Stolper from '#lib/components/Stolper.svelte';
+	import { dato, endring, flytt, gyldigRekkefolge, kr, FLISER, type FlisId } from '#lib/tavle.ts';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
+	const tavle = $derived(data.tavle);
+	const f = $derived(tavle.fliser);
+
+	const LAGRING = 'sentralen-rekkefolge';
+
+	const meta: Record<FlisId, { tittel: string; bred?: boolean }> = {
+		utsolgt: { tittel: 'Selger, men utsolgt', bred: true },
+		paavei: { tittel: 'På vei inn' },
+		planlagt: { tittel: 'Planlagte innkjøp' },
+		salg: { tittel: 'Salg', bred: true },
+		kunder: { tittel: 'Kunder' },
+		lager: { tittel: 'Lagerverdi' },
+		angrerett: { tittel: 'Angrerettrisiko' }
+	};
+
+	let rekkefolge = $state<FlisId[]>([...FLISER]);
+	let drar = $state<FlisId | null>(null);
+	let over = $state<FlisId | null>(null);
+
+	$effect(() => {
+		try {
+			rekkefolge = gyldigRekkefolge(JSON.parse(localStorage.getItem(LAGRING) ?? 'null'));
+		} catch {
+			rekkefolge = [...FLISER];
+		}
+	});
+
+	function lagre(ny: FlisId[]) {
+		rekkefolge = ny;
+		try {
+			localStorage.setItem(LAGRING, JSON.stringify(ny));
+		} catch {
+			// Privat modus o.l.: rekkefølgen gjelder bare til siden lastes på nytt.
+		}
+	}
+
+	function flyttEtt(id: FlisId, retning: -1 | 1) {
+		const i = rekkefolge.indexOf(id);
+		const j = i + retning;
+		if (j < 0 || j >= rekkefolge.length) return;
+		const ny = [...rekkefolge];
+		[ny[i], ny[j]] = [ny[j], ny[i]];
+		lagre(ny);
+	}
+
+	function slipp(til: FlisId, e: DragEvent) {
+		e.preventDefault();
+		const fra = (e.dataTransfer?.getData('text/plain') as FlisId) || drar;
+		if (fra) lagre(flytt(rekkefolge, fra, til));
+		drar = null;
+		over = null;
+	}
+
+	function dagerFarge(dager: number, paaVei: boolean) {
+		if (paaVei) return 'var(--good)';
+		if (dager > 180) return 'var(--bad)';
+		if (dager > 60) return 'var(--warn)';
+		return 'var(--muted)';
+	}
+
+	function hentetKl(iso: string) {
+		return new Date(iso).toLocaleTimeString('nb-NO', {
+			hour: '2-digit',
+			minute: '2-digit',
+			timeZone: 'Europe/Oslo'
+		});
+	}
+
+	const hilsen = $derived.by(() => {
+		const time = Number(
+			new Date(tavle.hentet).toLocaleString('nb-NO', { hour: 'numeric', timeZone: 'Europe/Oslo' })
+		);
+		if (time < 10) return 'God morgen';
+		if (time < 17) return 'God dag';
+		return 'God kveld';
+	});
+</script>
+
+<svelte:head>
+	<title>Sentralen</title>
+</svelte:head>
+
+<header class="topp">
+	<div class="merke">
+		<span class="navn">Sentralen</span>
+		<span class="under">Synthshop · driftstavla</span>
+	</div>
+	<nav class="lenker" aria-label="Appene">
+		{#if tavle.status}
+			<a href="https://postkassa.krto.no">
+				Postkassa · <b>{tavle.status.postkassaUbesvart}</b> ubesvart
+			</a>
+			<a href="https://varebok.no">Varebok · <b>{tavle.status.varebokPaaVei}</b> på vei inn</a>
+			<span class="chip">Broa · <b>{tavle.status.broaIkkeBokfort}</b> ikke bokført</span>
+		{/if}
+		<a href="https://admin.shopify.com">Shopify</a>
+		<form method="POST" action="/logg-ut">
+			<button type="submit" class="ut">Logg ut</button>
+		</form>
+	</nav>
+</header>
+
+{#if tavle.dummy}
+	<div class="dummy" role="note">
+		<b>Versjon 0.5 med dummy-data.</b> Tallene under er ikke ekte ennå. De kobles til Varebok, Shopify,
+		Postkassa og Broa i neste steg.
+	</div>
+{/if}
+
+<main>
+	<div class="tittelrad">
+		<h1>{hilsen}</h1>
+		<div class="hjelp">
+			<span>Dra flisene for å flytte dem</span>
+			<button type="button" class="knapp" onclick={() => lagre([...FLISER])}>
+				Tilbakestill rekkefølgen
+			</button>
+		</div>
+	</div>
+
+	<div class="rutenett">
+		{#each rekkefolge as id, plass (id)}
+			{@const flis = f[id]}
+			<section
+				class="flis"
+				class:bred={meta[id].bred}
+				class:drar={drar === id}
+				class:over={over === id && drar !== null && drar !== id}
+				draggable="true"
+				aria-labelledby="t-{id}"
+				role="group"
+				ondragstart={(e) => {
+					e.dataTransfer?.setData('text/plain', id);
+					if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+					drar = id;
+				}}
+				ondragover={(e) => {
+					e.preventDefault();
+					over = id;
+				}}
+				ondrop={(e) => slipp(id, e)}
+				ondragend={() => {
+					drar = null;
+					over = null;
+				}}
+			>
+				<div class="flishode">
+					<h2 id="t-{id}">{meta[id].tittel}</h2>
+					<div class="flytt">
+						<button
+							type="button"
+							aria-label="Flytt {meta[id].tittel} fram"
+							disabled={plass === 0}
+							onclick={() => flyttEtt(id, -1)}
+						>
+							‹
+						</button>
+						<button
+							type="button"
+							aria-label="Flytt {meta[id].tittel} bak"
+							disabled={plass === rekkefolge.length - 1}
+							onclick={() => flyttEtt(id, 1)}
+						>
+							›
+						</button>
+						<span class="grep" aria-hidden="true">⋮⋮</span>
+					</div>
+				</div>
+
+				{#if !flis.ok}
+					<p class="feil">{flis.kilde} svarte ikke. Prøv igjen om litt.</p>
+				{:else if flis.id === 'utsolgt'}
+					{@const d = flis.data}
+					<div class="tabell">
+						<table>
+							<thead>
+								<tr>
+									<th>Vare</th><th class="h">Solgt 3 mnd</th><th class="h">Sist kjøpt inn</th>
+								</tr>
+							</thead>
+							<tbody>
+								{#each d.varer as v (v.navn + v.merke)}
+									<tr>
+										<td>
+											<div class="vnavn">{v.navn}</div>
+											<div class="muted small">{v.merke}</div>
+										</td>
+										<td class="h sterk">{v.solgt3mnd}</td>
+										<td class="h" style="color: {dagerFarge(v.dagerSidenInnkjop, v.paaVei)}">
+											{v.dagerSidenInnkjop} d{v.paaVei ? ' · på vei' : ''}
+										</td>
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+					</div>
+					<p class="fot">
+						{d.antall} varer er utsolgt og har solgt de siste 3 månedene ·
+						<a href="https://varebok.no">Se alle i Varebok</a>
+					</p>
+				{:else if flis.id === 'paavei'}
+					{@const d = flis.data}
+					<div class="tallrad">
+						<span class="stort">{kr(d.sum)}</span>
+						{#if d.iRute}<span class="merkelapp god">I rute</span>{:else}<span
+								class="merkelapp varsel"
+							>
+								Forsinket
+							</span>{/if}
+					</div>
+					<p class="muted">
+						{d.ordrer.length}
+						{d.ordrer.length === 1 ? 'ordre' : 'ordrer'} · {d.ordrer.reduce(
+							(s, o) => s + o.linjer,
+							0
+						)} linjer
+					</p>
+					{#each d.ordrer as o (o.nummer)}
+						<div class="linje">
+							<div class="mellom">
+								<span><span class="mono po">{o.nummer}</span> · {o.leverandor}</span><span>
+									{dato(o.ventet)}
+								</span>
+							</div>
+							<div class="muted">{o.frakt}</div>
+						</div>
+					{/each}
+				{:else if flis.id === 'planlagt'}
+					{@const d = flis.data}
+					<div class="stort">{kr(d.sum)}</div>
+					<p class="muted">{d.utkast.length} utkast i betalingsplanen</p>
+					{#each d.utkast as u (u.leverandor + u.maaned)}
+						<div class="linje mellom">
+							<span>{u.leverandor} · <span class="muted">{u.maaned}</span></span><span
+								class="sterk"
+							>
+								{kr(u.sum)}
+							</span>
+						</div>
+					{/each}
+					{#if !d.fraktAvklart}
+						<p class="fot varseltekst">Frakt og toll er ikke avklart på noen av dem</p>
+					{/if}
+				{:else if flis.id === 'salg'}
+					{@const d = flis.data}
+					<div class="tre">
+						<div>
+							<div class="etikett">Bruttosalg eks. mva</div>
+							<div class="mellomstort">{kr(d.brutto)}</div>
+							<div class="etikett">{endring(d.brutto, d.bruttoForrige)} mot forrige 30 d</div>
+						</div>
+						<div>
+							<div class="etikett">Ordrer</div>
+							<div class="mellomstort">{d.ordrer}</div>
+							<div class="etikett">{endring(d.ordrer, d.ordrerForrige)} mot forrige 30 d</div>
+						</div>
+						<div>
+							<div class="etikett">Snitt per ordre</div>
+							<div class="mellomstort">{kr(d.ordrer ? d.brutto / d.ordrer : 0)}</div>
+							<div class="etikett">eks. mva</div>
+						</div>
+					</div>
+					<div class="graf">
+						<Stolper
+							verdier={d.perUke.map((u) => u.ordrer)}
+							etiketter={d.perUke.map((u) => `u${u.uke}`)}
+							label="Ordrer per uke, siste 12 uker"
+						/>
+					</div>
+					<p class="fot">Siste 30 dager · fra {flis.kilde}</p>
+				{:else if flis.id === 'kunder'}
+					{@const d = flis.data}
+					{@const andelNye =
+						d.nye + d.tilbake ? Math.round((d.nye / (d.nye + d.tilbake)) * 100) : 0}
+					<div class="to">
+						<div>
+							<div class="etikett">Nye kunder</div>
+							<div class="stort">{d.nye}</div>
+						</div>
+						<div>
+							<div class="etikett">Kom tilbake</div>
+							<div class="stort">{d.tilbake}</div>
+						</div>
+					</div>
+					<div class="andel" role="img" aria-label="{andelNye} prosent nye kunder">
+						<span style="width: {andelNye}%; background: var(--accent)"></span><span
+							style="width: {100 - andelNye}%; background: var(--orange)"
+						></span>
+					</div>
+					<p class="fot">Siste 2 måneder · blått nye, oransje tilbakevendende</p>
+				{:else if flis.id === 'lager'}
+					{@const d = flis.data}
+					<div class="stort">{kr(d.verdi)}</div>
+					<p class="muted">
+						Lagerverdi til landed cost · {endring(d.verdi, d.verdiForrigeMaaned)} siste måned
+					</p>
+					<div class="graf">
+						<Linje
+							verdier={d.perMaaned.map((m) => m.verdi)}
+							etiketter={d.perMaaned.map((m) => m.maaned)}
+							label="Lagerverdi, siste 12 måneder"
+						/>
+					</div>
+					<p class="fot">Bakover regnet fra innkjøp og salg, så nattlige bilder</p>
+				{:else if flis.id === 'angrerett'}
+					{@const d = flis.data}
+					<div class="stort">{kr(d.sum)}</div>
+					<p class="muted">{d.ordrer} ordrer de siste 21 dagene</p>
+					<div class="linje mellom">
+						<span class="muted">Reelt tap ved retur</span><span class="sterk">
+							{kr(d.reeltTap)}
+						</span>
+					</div>
+					<p class="fot">
+						Grovt tall: pengene kan måtte betales tilbake. Tapet er utfrakt og gebyrer.
+					</p>
+				{/if}
+
+				<p class="kilde">
+					{flis.kilde}{flis.dummy ? ' · dummy' : ''} · hentet {hentetKl(flis.hentet)}
+				</p>
+			</section>
+		{/each}
+	</div>
+</main>
+
+<style>
+	.topp {
+		background: var(--ink);
+		color: var(--ground);
+		padding: 14px 32px;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+	}
+	.merke {
+		display: flex;
+		align-items: baseline;
+		gap: 12px;
+	}
+	.navn {
+		font-size: 18px;
+		font-weight: 700;
+		letter-spacing: -0.01em;
+	}
+	.under {
+		font-size: 13px;
+		color: var(--faint);
+	}
+	.lenker {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		align-items: center;
+	}
+	.lenker a,
+	.chip,
+	.ut {
+		color: var(--ground);
+		background: #262a38;
+		padding: 8px 12px;
+		border-radius: 6px;
+		font-size: 13px;
+		line-height: 20px;
+	}
+	.lenker form {
+		margin: 0;
+	}
+	.ut {
+		border: 0;
+		cursor: pointer;
+		background: transparent;
+		color: var(--faint);
+	}
+	.dummy {
+		background: var(--warn-bg);
+		color: #6b3f00;
+		padding: 10px 32px;
+		font-size: 13px;
+	}
+	main {
+		max-width: 1240px;
+		margin: 0 auto;
+		padding: 24px 20px 48px;
+	}
+	.tittelrad {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: 8px;
+		margin-bottom: 16px;
+	}
+	h1 {
+		margin: 0;
+		font-size: 22px;
+		letter-spacing: -0.01em;
+	}
+	.hjelp {
+		display: flex;
+		gap: 12px;
+		align-items: center;
+		font-size: 13px;
+		color: var(--muted);
+	}
+	.knapp {
+		font-size: 13px;
+		background: #fff;
+		border: 1px solid #d4d7e2;
+		border-radius: 6px;
+		padding: 8px 12px;
+		min-height: 36px;
+		cursor: pointer;
+		color: var(--ink);
+	}
+	.rutenett {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+		gap: 16px;
+	}
+	.flis {
+		background: var(--card);
+		border: 1px solid var(--line);
+		border-radius: 8px;
+		padding: 16px 18px;
+		display: flex;
+		flex-direction: column;
+		cursor: grab;
+		min-width: 0;
+	}
+	.flis:active {
+		cursor: grabbing;
+	}
+	.flis.bred {
+		grid-column: span 2;
+	}
+	.flis.drar {
+		opacity: 0.4;
+	}
+	.flis.over {
+		border: 2px dashed var(--accent);
+		padding: 15px 17px;
+	}
+	@media (max-width: 760px) {
+		.flis.bred {
+			grid-column: auto;
+		}
+		.topp,
+		.dummy {
+			padding-left: 16px;
+			padding-right: 16px;
+		}
+	}
+	.flishode {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 8px;
+		margin-bottom: 12px;
+	}
+	h2 {
+		margin: 0;
+		font-size: 12px;
+		font-weight: 600;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--muted);
+	}
+	.flytt {
+		display: flex;
+		align-items: center;
+		gap: 2px;
+	}
+	.flytt button {
+		width: 28px;
+		height: 28px;
+		border: 0;
+		border-radius: 4px;
+		background: transparent;
+		color: var(--faint);
+		font-size: 18px;
+		line-height: 1;
+		cursor: pointer;
+	}
+	.flytt button:hover:not(:disabled),
+	.flytt button:focus-visible {
+		background: var(--well);
+		color: var(--ink);
+	}
+	.flytt button:disabled {
+		opacity: 0.3;
+		cursor: default;
+	}
+	.grep {
+		color: var(--faint);
+		font-size: 16px;
+		letter-spacing: -2px;
+		padding-left: 4px;
+	}
+	p {
+		margin: 0;
+	}
+	.tabell {
+		overflow-x: auto;
+	}
+	table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 13px;
+	}
+	th {
+		font-weight: 500;
+		text-align: left;
+		color: var(--muted);
+		padding: 4px 0;
+	}
+	td {
+		border-top: 1px solid var(--rule);
+		padding: 7px 8px 7px 0;
+	}
+	.h {
+		text-align: right;
+	}
+	.vnavn {
+		font-weight: 500;
+	}
+	.sterk {
+		font-weight: 600;
+	}
+	.fot {
+		margin-top: 10px;
+		font-size: 12px;
+		color: var(--muted);
+	}
+	.varseltekst {
+		color: var(--warn);
+	}
+	.tallrad {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: 8px;
+	}
+	.stort {
+		font-size: 28px;
+		line-height: 34px;
+		font-weight: 700;
+	}
+	.mellomstort {
+		font-size: 22px;
+		line-height: 30px;
+		font-weight: 700;
+	}
+	.stort + p,
+	.tallrad + p {
+		font-size: 13px;
+		margin-bottom: 12px;
+	}
+	.merkelapp {
+		font-size: 12px;
+		font-weight: 600;
+		padding: 2px 8px;
+		border-radius: 99px;
+	}
+	.god {
+		background: var(--good-bg);
+		color: var(--good);
+	}
+	.varsel {
+		background: var(--warn-bg);
+		color: var(--warn);
+	}
+	.linje {
+		border-top: 1px solid var(--rule);
+		padding-top: 8px;
+		margin-top: 8px;
+		font-size: 13px;
+	}
+	.mellom {
+		display: flex;
+		justify-content: space-between;
+		gap: 8px;
+	}
+	.po {
+		color: var(--accent);
+	}
+	.tre {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+		gap: 12px;
+	}
+	.to {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 12px;
+	}
+	.etikett {
+		font-size: 12px;
+		color: var(--muted);
+	}
+	.graf {
+		margin-top: 14px;
+	}
+	.andel {
+		margin-top: 12px;
+		height: 8px;
+		border-radius: 99px;
+		background: var(--well);
+		overflow: hidden;
+		display: flex;
+	}
+	.feil {
+		color: var(--warn);
+	}
+	.kilde {
+		margin-top: auto;
+		padding-top: 12px;
+		font-size: 11px;
+		color: var(--muted);
+	}
+</style>

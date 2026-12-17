@@ -1,0 +1,44 @@
+{
+	"name": "sentralen",
+	"private": true,
+	"version": "0.5.0",
+	"type": "module",
+	"description": "Driftstavla for Synthshop",
+	"scripts": {
+		"dev": "vite dev",
+		"build": "vite build",
+		"start": "node --env-file-if-exists=.env build/index.js",
+		"migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
+		"prepare": "svelte-kit sync || echo ''",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+		"lint": "prettier --check .",
+		"format": "prettier --write .",
+		"test": "vitest --run",
+		"verify": "npm run check && npm run lint && npm test"
+	},
+	"engines": {
+		"node": ">=24"
+	},
+	"imports": {
+		"#lib/*": "./src/lib/*"
+	},
+	"devDependencies": {
+		"@sveltejs/adapter-node": "^6.0.7",
+		"@sveltejs/kit": "^3.5.3",
+		"@sveltejs/vite-plugin-svelte": "^7.3.3",
+		"@types/node": "^22.20.8",
+		"prettier": "^3.10.3",
+		"prettier-plugin-svelte": "^4.2.0",
+		"svelte": "^5.61.1",
+		"svelte-check": "^4.8.1",
+		"typescript": "^6.0.3",
+		"vite": "^8.4.4",
+		"vitest": "^5.1.2"
+	},
+	"dependencies": {
+		"@kreativtorke/common": "file:vendor/kreativtorke-common-0.2.0.tgz",
+		"@simplewebauthn/browser": "^14.2.0",
+		"@simplewebauthn/server": "^14.2.1",
+		"postgres": "^3.4.11"
+	}
+}
