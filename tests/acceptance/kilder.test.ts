@@ -49,6 +49,7 @@ describe('AC-1: Varebok-flisene fra Vareboks /api/v1', () => {
 		expect(u.data.antall).toBe(42);
 		expect(u.data.varer).toEqual([
 			{
+				sku: 'KAB30',
 				navn: 'Kabel 30 cm',
 				merke: 'Kabelfabrikken',
 				solgt3mnd: 9,
@@ -56,6 +57,7 @@ describe('AC-1: Varebok-flisene fra Vareboks /api/v1', () => {
 				paaVei: true
 			},
 			{
+				sku: 'MOD1',
 				navn: 'Modul én',
 				merke: 'Modulverket',
 				solgt3mnd: 2,
@@ -86,8 +88,8 @@ describe('AC-1: Varebok-flisene fra Vareboks /api/v1', () => {
 			sum: 47_788,
 			fraktAvklart: false,
 			utkast: [
-				{ leverandor: 'Modulverket', maaned: 'januar 2027', sum: 35_047 },
-				{ leverandor: 'Lydverket', maaned: 'februar 2027', sum: 12_741 }
+				{ nummer: 'UTKAST-010', leverandor: 'Modulverket', maaned: 'januar 2027', sum: 35_047 },
+				{ nummer: 'UTKAST-018', leverandor: 'Lydverket', maaned: 'februar 2027', sum: 12_741 }
 			]
 		});
 
