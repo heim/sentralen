@@ -1,6 +1,6 @@
 import type { Flis, FlisData, FlisId, KildeNavn, Tavle } from '#lib/tavle.ts';
 import { errorCode } from '@kreativtorke/common/logg';
-import { lesOppsett, oppsettVersjon } from './innstillinger.ts';
+import { lesOppsettMedStatus, oppsettVersjon } from './innstillinger.ts';
 import { lagKilder } from './kilder/oppsett.ts';
 import type { Kilder } from './kilder/types.ts';
 import { log } from './log.ts';
@@ -26,8 +26,10 @@ export async function hentTavle(now = new Date()): Promise<Tavle> {
 	const hentet = now.toISOString();
 	if (!kilder || (lagetVed !== Infinity && lagetVed !== oppsettVersjon())) {
 		const versjon = oppsettVersjon();
-		kilder = lagKilder({}, await lesOppsett());
-		lagetVed = versjon;
+		const { oppsett, lest } = await lesOppsettMedStatus();
+		kilder = lagKilder({}, oppsett);
+		// Svarte ikke databasen, er dette bare reserven: prøv igjen ved neste visning.
+		lagetVed = lest ? versjon : -1;
 	}
 	const { varebok, shopify, ikkeKoblet } = kilder;
 

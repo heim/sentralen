@@ -103,7 +103,13 @@
 					</form>
 				{:else if f.hemmelig}
 					<span class:les={!f.satt && !f.fraRailway}>
-						{f.satt ? '••••••••' : f.fraRailway ? 'Fra Railway-variabelen' : 'Ikke satt'}
+						{f.satt
+							? f.hemmelig && s.ulesbar
+								? 'Kan ikke leses'
+								: '••••••••'
+							: f.fraRailway
+								? 'Fra Railway-variabelen'
+								: 'Ikke satt'}
 					</span>
 				{:else}
 					<span class="mono">{f.verdi}</span>

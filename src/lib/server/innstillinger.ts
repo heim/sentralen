@@ -102,10 +102,20 @@ function utenSkraastrek(url: string) {
 
 /** Adressen og nøkkelen kildene bruker nå: det lagrede, ellers Railway-variablene. */
 export async function lesOppsett(): Promise<Oppsett> {
+	return (await lesOppsettMedStatus()).oppsett;
+}
+
+/**
+ * Som `lesOppsett`, og sier om innstillingene ble lest. `lest: false` betyr at databasen ikke svarte
+ * og at oppsettet bare er reserven fra miljøet, så den som cacher det, må prøve igjen.
+ */
+export async function lesOppsettMedStatus(): Promise<{ oppsett: Oppsett; lest: boolean }> {
 	let lagret = new Map<KildeId, Rad>();
+	let lest = true;
 	try {
 		lagret = await rader();
 	} catch (e) {
+		lest = false;
 		log.warn(`[innstillinger] kunne ikke leses, bruker miljøet (${errorCode(e)})`);
 	}
 	const en = (kilde: KildeId): Kildeoppsett => {
@@ -117,7 +127,7 @@ export async function lesOppsett(): Promise<Oppsett> {
 		const miljo = info.miljoNokkel();
 		return miljo ? { url, nokkel: miljo, fra: 'railway' } : { url, nokkel: '', fra: null };
 	};
-	return { varebok: en('varebok'), postkassa: en('postkassa') };
+	return { oppsett: { varebok: en('varebok'), postkassa: en('postkassa') }, lest };
 }
 
 export interface FeltSide {
@@ -165,7 +175,8 @@ export async function kildeSide(kilde: KildeId): Promise<KildeSide> {
 				navn: 'API-nøkkel',
 				hemmelig: true,
 				verdi: null,
-				satt: Boolean(rad?.nokkel_kryptert) && !ulesbar,
+				// Lagret selv om den ikke kan leses, så den kan fjernes (`ulesbar` sier resten).
+				satt: Boolean(rad?.nokkel_kryptert),
 				fraRailway: miljo
 			}
 		],
@@ -196,8 +207,10 @@ export function tolkFelt(
 	const verdi = typeof raa === 'string' ? raa.trim() : '';
 	if (!verdi) return { feil: 'Skriv inn en verdi.' };
 	if (felt === 'url') {
-		const url = utenSkraastrek(verdi);
-		if (!/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(url))
+		// Bare protokoll, vertsnavn og port er lov, og ingen av dem skiller mellom store og små
+		// bokstaver; klienten krever «https://» med små.
+		const url = utenSkraastrek(verdi).toLowerCase();
+		if (!/^https:\/\/[a-z0-9.-]+(:\d+)?$/.test(url))
 			return { feil: 'Adressen må være https og uten sti, f.eks. https://varebok.no.' };
 		return { verdi: url };
 	}
