@@ -198,6 +198,16 @@ function krypteringsfeil(): string | null {
 	return null;
 }
 
+/** Godtar URL-parseren adressen uendret (gyldig port og vertsnavn)? */
+function kanParses(url: string) {
+	try {
+		const u = new URL(url);
+		return u.origin === url;
+	} catch {
+		return false;
+	}
+}
+
 /** Tolker verdien for feltet: adressen som https uten sti, nøkkelen i formen kilden gir. */
 export function tolkFelt(
 	kilde: KildeId,
@@ -210,7 +220,7 @@ export function tolkFelt(
 		// Bare protokoll, vertsnavn og port er lov, og ingen av dem skiller mellom store og små
 		// bokstaver; klienten krever «https://» med små.
 		const url = utenSkraastrek(verdi).toLowerCase();
-		if (!/^https:\/\/[a-z0-9.-]+(:\d+)?$/.test(url))
+		if (!/^https:\/\/[a-z0-9.-]+(:\d+)?$/.test(url) || !kanParses(url))
 			return { feil: 'Adressen må være https og uten sti, f.eks. https://varebok.no.' };
 		return { verdi: url };
 	}

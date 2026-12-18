@@ -52,9 +52,8 @@ export function configProblems(): string[] {
 		problems.push('SENTRALEN_OWNER_EMAIL mangler');
 	if (config.setupToken && config.setupToken.length < 24)
 		problems.push('SENTRALEN_SETUP_TOKEN er for kort');
-	const krypt = process.env.CREDENTIAL_ENC_KEY?.trim();
-	if (krypt && !/^[A-Za-z0-9+/]{43}=?$/.test(krypt))
-		problems.push('CREDENTIAL_ENC_KEY må være 32 byte i base64');
+	// CREDENTIAL_ENC_KEY er valgfri og sjekkes ikke her: en ugyldig nøkkel stopper bare lagringen på
+	// innstillingssiden (`nokkelStatus()`), så tavla og Railway-reserven virker likevel.
 	for (const [navn, url] of [
 		['VAREBOK_URL', config.varebokUrl],
 		['POSTKASSA_URL', config.postkassaUrl]
