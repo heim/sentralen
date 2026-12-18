@@ -22,7 +22,8 @@ export interface UtsolgtVare {
 	navn: string;
 	merke: string;
 	solgt3mnd: number;
-	dagerSidenInnkjop: number;
+	/** Null når varen ikke har et mottatt innkjøp å måle mot. */
+	dagerSidenInnkjop: number | null;
 	paaVei: boolean;
 }
 
@@ -33,7 +34,14 @@ export interface Utsolgt {
 
 export interface PaaVei {
 	sum: number;
-	ordrer: { nummer: string; leverandor: string; linjer: number; ventet: string; frakt: string }[];
+	/** `ventet` er ÅÅÅÅ-MM-DD, eller null når ordren verken har dato eller ledetid. */
+	ordrer: {
+		nummer: string;
+		leverandor: string;
+		linjer: number;
+		ventet: string | null;
+		frakt: string;
+	}[];
 	iRute: boolean;
 }
 
@@ -70,10 +78,11 @@ export interface Angrerett {
 	reeltTap: number;
 }
 
+/** Tallene i toppen. Null når kilden ikke er koblet til eller ikke svarte; da vises de ikke. */
 export interface Status {
-	postkassaUbesvart: number;
-	varebokPaaVei: number;
-	broaIkkeBokfort: number;
+	postkassaUbesvart: number | null;
+	varebokPaaVei: number | null;
+	broaIkkeBokfort: number | null;
 }
 
 export interface FlisData {
@@ -96,6 +105,8 @@ export interface Tavle {
 	status: Status | null;
 	/** Er noe av dette dummy-data? */
 	dummy: boolean;
+	/** Kildene som ikke er koblet til ennå, i fast rekkefølge. */
+	ikkeKoblet: KildeNavn[];
 	hentet: string;
 }
 

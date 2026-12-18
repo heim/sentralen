@@ -1,5 +1,6 @@
 import type {
 	Angrerett,
+	KildeNavn,
 	Kunder,
 	Lager,
 	PaaVei,
@@ -10,9 +11,9 @@ import type {
 } from '#lib/tavle.ts';
 
 /**
- * Kildene tavla henter fra. I 0.5 finnes bare dummy-kildene (`dummy.ts`). De ekte klientene
- * (Varebok /api/v1, Shopify Admin, Postkassa og Broa) kommer bak de samme grensesnittene, hver med
- * en falsk tjeneste for test ved siden av.
+ * Kildene tavla henter fra. Varebok (`varebok.ts`) og Postkassa (`postkassa.ts`) er ekte klienter
+ * med falske tjenester for test (`falsk.ts`); Shopify og Broa er bare dummy (`dummy.ts`) til de har
+ * lese-API-er. `oppsett.ts` velger ekte eller dummy etter hvilke nøkler som er satt.
  */
 export interface Varebok {
 	utsolgt(): Promise<Utsolgt>;
@@ -35,6 +36,6 @@ export interface Kilder {
 	varebok: Varebok;
 	shopify: Shopify;
 	status: Driftsstatus;
-	/** Er dette dummy-data? Vises øverst på tavla. */
-	dummy: boolean;
+	/** Kildene som viser dummy-data. Flisene deres merkes, og banneret øverst nevner dem. */
+	ikkeKoblet: KildeNavn[];
 }

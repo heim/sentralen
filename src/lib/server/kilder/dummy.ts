@@ -28,7 +28,7 @@ const maaneder = [
 
 export function dummyKilder(): Kilder {
 	return {
-		dummy: true,
+		ikkeKoblet: ['Varebok', 'Shopify', 'Postkassa', 'Broa'],
 		varebok: {
 			async utsolgt() {
 				return {

@@ -5,6 +5,6 @@ import { createLogger, createRedactor } from '@kreativtorke/common/logg';
  * serverkode skriver til console.
  */
 export const log = createLogger({
-	redactor: createRedactor({ tokenPrefixes: [] }),
+	redactor: createRedactor({ tokenPrefixes: ['rk_', 'pk_api_'] }),
 	secretPaths: []
 });
