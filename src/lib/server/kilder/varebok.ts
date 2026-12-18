@@ -2,7 +2,7 @@ import type { Lager, PaaVei, Planlagt, Utsolgt } from '#lib/tavle.ts';
 import { errorCode } from '@kreativtorke/common/logg';
 import { dagerFor, lagerPerMaaned, lesLagerverdi, type Bilde } from '../lagerverdi.ts';
 import { log } from '../log.ts';
-import { krev, type Henter } from './http.ts';
+import type { Henter } from './http.ts';
 import type { Varebok } from './types.ts';
 
 /**
@@ -41,6 +41,7 @@ interface PaaVeiSvar {
 interface OrdrerSvar {
 	totals: { payableNok: number };
 	purchaseOrders: {
+		nr: string;
 		distributor?: string | null;
 		expectedPaymentMonth: string | null;
 		payableNok: number;
@@ -62,31 +63,33 @@ export function varebokKilde(
 	bilder: (fra: string) => Promise<Bilde[]>
 ): VarebokKilde {
 	async function paaVeiSvar() {
-		const s = await hent<PaaVeiSvar>('/api/v1/pa-vei-inn');
-		krev(
-			s?.summary &&
+		return hent<PaaVeiSvar>(
+			'/api/v1/pa-vei-inn',
+			(s) =>
+				s.summary &&
 				typeof s.summary.valueNok === 'number' &&
 				Array.isArray(s.orders) &&
-				s.orders.every((o) => typeof o.nr === 'string' && Array.isArray(o.lines)),
-			'Varebok'
+				s.orders.every((o) => typeof o.nr === 'string' && Array.isArray(o.lines))
 		);
-		return s;
 	}
 
 	return {
 		async utsolgt(): Promise<Utsolgt> {
 			const [s, paaVei] = await Promise.all([
-				hent<UtsolgtSvar>(`/api/v1/utsolgt-og-selger?maaneder=3&limit=${UTSOLGT_RADER}`),
+				hent<UtsolgtSvar>(
+					`/api/v1/utsolgt-og-selger?maaneder=3&limit=${UTSOLGT_RADER}`,
+					(s) => typeof s.count === 'number' && Array.isArray(s.products)
+				),
 				// Uten «på vei inn» står lista likevel, bare uten merket.
 				paaVeiSvar().catch(() => null)
 			]);
-			krev(s && typeof s.count === 'number' && Array.isArray(s.products), 'Varebok');
 			const kommer = new Set(
 				paaVei?.orders.flatMap((o) => o.lines.filter((l) => l.qty > 0).map((l) => l.sku)) ?? []
 			);
 			return {
 				antall: s.count,
 				varer: s.products.slice(0, UTSOLGT_RADER).map((p) => ({
+					sku: p.sku,
 					navn: p.name ?? p.sku,
 					merke: p.distributor ?? '',
 					solgt3mnd: p.sold,
@@ -117,9 +120,9 @@ export function varebokKilde(
 
 		async planlagt(): Promise<Planlagt> {
 			const s = await hent<OrdrerSvar>(
-				'/api/v1/innkjopsordrer?status=utkast&planlagt=true&limit=200'
+				'/api/v1/innkjopsordrer?status=utkast&planlagt=true&limit=200',
+				(s) => s.totals && Array.isArray(s.purchaseOrders)
 			);
-			krev(s?.totals && Array.isArray(s.purchaseOrders), 'Varebok');
 			const utkast = [...s.purchaseOrders].sort((a, b) =>
 				(a.expectedPaymentMonth ?? '9999').localeCompare(b.expectedPaymentMonth ?? '9999')
 			);
@@ -127,6 +130,7 @@ export function varebokKilde(
 				sum: Math.round(s.totals.payableNok),
 				fraktAvklart: utkast.every((o) => !o.unclarified?.length),
 				utkast: utkast.map((o) => ({
+					nummer: o.nr,
 					leverandor: o.distributor ?? '',
 					maaned: maanedTekst(o.expectedPaymentMonth),
 					sum: Math.round(o.payableNok)
@@ -137,9 +141,10 @@ export function varebokKilde(
 		async lager(): Promise<Lager> {
 			const [idag, historikk] = await Promise.all([
 				lesLagerverdi(hent),
-				hent<HistorikkSvar>(`/api/v1/lagerverdi/historikk?dager=${HISTORIKK_DAGER}`)
+				hent<HistorikkSvar>(`/api/v1/lagerverdi/historikk?dager=${HISTORIKK_DAGER}`, (s) =>
+					Array.isArray(s.dager)
+				)
 			]);
-			krev(Array.isArray(historikk?.dager), 'Varebok');
 			const tatt = await bilder(dagerFor(idag.dato, HISTORIKK_DAGER)).catch((e) => {
 				log.warn(`[tavle] de nattlige bildene kunne ikke leses (${errorCode(e)})`);
 				return [];

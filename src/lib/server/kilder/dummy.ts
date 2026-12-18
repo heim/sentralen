@@ -35,6 +35,7 @@ export function dummyKilder(): Kilder {
 					antall: 35,
 					varer: [
 						{
+							sku: 'DUMMY-1',
 							navn: 'Kabel 30 cm, 5 stk (svart)',
 							merke: 'Befaco',
 							solgt3mnd: 10,
@@ -42,6 +43,7 @@ export function dummyKilder(): Kilder {
 							paaVei: true
 						},
 						{
+							sku: 'DUMMY-2',
 							navn: 'Kabel 120 cm, 3 stk (blå)',
 							merke: 'Befaco',
 							solgt3mnd: 6,
@@ -49,6 +51,7 @@ export function dummyKilder(): Kilder {
 							paaVei: true
 						},
 						{
+							sku: 'DUMMY-3',
 							navn: 'CON',
 							merke: 'Rides In The Storm',
 							solgt3mnd: 4,
@@ -56,6 +59,7 @@ export function dummyKilder(): Kilder {
 							paaVei: false
 						},
 						{
+							sku: 'DUMMY-4',
 							navn: 'Workshop System – DIY-kit',
 							merke: 'Music Thing Modular',
 							solgt3mnd: 3,
@@ -63,6 +67,7 @@ export function dummyKilder(): Kilder {
 							paaVei: false
 						},
 						{
+							sku: 'DUMMY-5',
 							navn: 'Klang',
 							merke: 'Elektrofon',
 							solgt3mnd: 2,
@@ -70,6 +75,7 @@ export function dummyKilder(): Kilder {
 							paaVei: false
 						},
 						{
+							sku: 'DUMMY-6',
 							navn: 'Orbit 3',
 							merke: 'Joranalogue',
 							solgt3mnd: 1,
@@ -99,8 +105,13 @@ export function dummyKilder(): Kilder {
 					sum: 48_146,
 					fraktAvklart: false,
 					utkast: [
-						{ leverandor: '4ms', maaned: 'januar 2027', sum: 35_320 },
-						{ leverandor: 'Signal Sounds (Vostok)', maaned: 'februar 2027', sum: 12_826 }
+						{ nummer: 'UTKAST-1', leverandor: '4ms', maaned: 'januar 2027', sum: 35_320 },
+						{
+							nummer: 'UTKAST-2',
+							leverandor: 'Signal Sounds (Vostok)',
+							maaned: 'februar 2027',
+							sum: 12_826
+						}
 					]
 				};
 			},

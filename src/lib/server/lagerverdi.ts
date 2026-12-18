@@ -1,7 +1,7 @@
 import type { Lager } from '#lib/tavle.ts';
 import { config } from './config.ts';
 import { db } from './db.ts';
-import { krev, KildeFeil, lagHenter, type Fetch, type Henter } from './kilder/http.ts';
+import { KildeFeil, lagHenter, type Fetch, type Henter } from './kilder/http.ts';
 
 /**
  * Lagerverdien: dagens tall fra Varebok, de nattlige bildene Sentralen tar selv (det eneste
@@ -21,15 +21,13 @@ export interface Lagerverdi {
 
 /** Dagens lagerverdi fra Varebok (`/api/v1/lagerverdi`). `dato` er dagen i Oslo. */
 export async function lesLagerverdi(hent: Henter): Promise<Lagerverdi> {
-	const s = await hent<Lagerverdi>('/api/v1/lagerverdi');
-	krev(
-		s &&
+	return hent<Lagerverdi>(
+		'/api/v1/lagerverdi',
+		(s) =>
 			typeof s.lagerverdiNok === 'number' &&
 			typeof s.produkter === 'number' &&
-			/^\d{4}-\d{2}-\d{2}$/.test(s.dato),
-		'Varebok'
+			/^\d{4}-\d{2}-\d{2}$/.test(s.dato)
 	);
-	return s;
 }
 
 /** Bildene fra og med `fra` (ÅÅÅÅ-MM-DD), eldste først. */
@@ -87,7 +85,7 @@ export function dagerFor(iso: string, dager: number): string {
 /**
  * Lagerverdien ved utgangen av hver av de siste tolv månedene, eldste først; denne måneden er dagens
  * verdi. Et nattlig bilde går foran Vareboks historikk (som er regnet baklengs og er et anslag). En
- * måned uten tall faller ut av grafen.
+ * måned uten tall faller ut av grafen, og uten tall for forrige måned er det ingen sammenligning.
  */
 export function lagerPerMaaned(
 	idag: string,
@@ -101,7 +99,7 @@ export function lagerPerMaaned(
 
 	const [y, m] = idag.split('-').map(Number);
 	const perMaaned: Lager['perMaaned'] = [];
-	let verdiForrigeMaaned = verdi;
+	let verdiForrigeMaaned: number | null = null;
 	for (let tilbake = 11; tilbake >= 0; tilbake--) {
 		const maaned = m - 1 - tilbake;
 		const navn = MAANEDER[((maaned % 12) + 12) % 12];

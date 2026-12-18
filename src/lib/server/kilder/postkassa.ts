@@ -1,4 +1,4 @@
-import { krev, type Henter } from './http.ts';
+import type { Henter } from './http.ts';
 
 /**
  * Postkassa: tallene fra `/api/v1/status` (nøkkel `pk_api_…`, lages på Postkassas
@@ -11,8 +11,10 @@ export interface PostkassaKilde {
 export function postkassaKilde(hent: Henter): PostkassaKilde {
 	return {
 		async ubesvarte() {
-			const s = await hent<{ ubesvarte: number }>('/api/v1/status');
-			krev(s && typeof s.ubesvarte === 'number', 'Postkassa');
+			const s = await hent<{ ubesvarte: number }>(
+				'/api/v1/status',
+				(s) => typeof s.ubesvarte === 'number'
+			);
 			return s.ubesvarte;
 		}
 	};

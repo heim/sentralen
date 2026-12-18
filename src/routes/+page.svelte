@@ -197,7 +197,7 @@
 								</tr>
 							</thead>
 							<tbody>
-								{#each d.varer as v (v.navn + v.merke)}
+								{#each d.varer as v (v.sku)}
 									<tr>
 										<td>
 											<div class="vnavn">{v.navn}</div>
@@ -249,7 +249,7 @@
 					{@const d = flis.data}
 					<div class="stort">{kr(d.sum)}</div>
 					<p class="muted">{d.utkast.length} utkast i betalingsplanen</p>
-					{#each d.utkast as u (u.leverandor + u.maaned)}
+					{#each d.utkast as u (u.nummer)}
 						<div class="linje mellom">
 							<span>{u.leverandor} · <span class="muted">{u.maaned}</span></span><span
 								class="sterk"
@@ -312,7 +312,7 @@
 					{@const d = flis.data}
 					<div class="stort">{kr(d.verdi)}</div>
 					<p class="muted">
-						Lagerverdi til landed cost · {endring(d.verdi, d.verdiForrigeMaaned)} siste måned
+						Lagerverdi til landed cost · {endring(d.verdi, d.verdiForrigeMaaned ?? 0)} siste måned
 					</p>
 					<div class="graf">
 						<Linje

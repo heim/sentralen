@@ -27,8 +27,11 @@ export const nettet: Fetch = (url, init) => {
 	return fetch(url, { ...init, signal: AbortSignal.timeout(TIDSAVBRUDD_MS), redirect: 'error' });
 };
 
-/** Henter JSON fra en sti hos kilden, f.eks. `/api/v1/lagerverdi`. */
-export type Henter = <T = unknown>(sti: string) => Promise<T>;
+/**
+ * Henter JSON fra en sti hos kilden, f.eks. `/api/v1/lagerverdi`. `gyldig` sjekker formen før svaret
+ * caches; et svar med ukjent form gir `UGYLDIG_SVAR` og caches ikke.
+ */
+export type Henter = <T = unknown>(sti: string, gyldig?: (svar: T) => unknown) => Promise<T>;
 
 export interface HenterValg {
 	/** Kildens navn i feilmeldingene. */
@@ -45,9 +48,12 @@ export interface HenterValg {
 export function lagHenter(valg: HenterValg): Henter {
 	const { navn, nokkel, fetch: f = nettet, ttlMs = CACHE_MS, klokke = Date.now } = valg;
 	const url = valg.url.replace(/\/+$/, '');
+	// Nøkkelen sendes aldri i klartekst: bare https, eller http mot maskinen selv (lokalt).
+	const sikker = /^https:\/\//.test(url) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(url);
 	const cache = new Map<string, { utloper: number; svar: Promise<unknown> }>();
 
-	async function hentEn(sti: string): Promise<unknown> {
+	async function hentEn(sti: string, gyldig?: (svar: never) => unknown): Promise<unknown> {
+		if (!sikker) throw new KildeFeil('IKKE_HTTPS', `Adressen til ${navn} må være https.`);
 		let res: Response;
 		try {
 			res = await f(url + sti, {
@@ -62,27 +68,31 @@ export function lagHenter(valg: HenterValg): Henter {
 			await res.body?.cancel();
 			throw new KildeFeil(`HTTP_${res.status}`, `${navn} svarte med ${res.status}.`);
 		}
+		let svar: unknown;
 		try {
-			return await res.json();
+			svar = await res.json();
 		} catch {
 			throw new KildeFeil('UGYLDIG_SVAR', `${navn} svarte ikke med JSON.`);
 		}
+		let ok = svar != null;
+		try {
+			if (ok && gyldig) ok = Boolean(gyldig(svar as never));
+		} catch {
+			ok = false;
+		}
+		if (!ok) throw new KildeFeil('UGYLDIG_SVAR', `${navn} svarte med en ukjent form.`);
+		return svar;
 	}
 
-	return function hent<T>(sti: string): Promise<T> {
+	return function hent<T>(sti: string, gyldig?: (svar: T) => unknown): Promise<T> {
 		const naa = klokke();
 		const lagret = cache.get(sti);
 		if (lagret && lagret.utloper > naa) return lagret.svar as Promise<T>;
-		const svar = hentEn(sti);
+		const svar = hentEn(sti, gyldig as ((svar: never) => unknown) | undefined);
 		cache.set(sti, { utloper: naa + ttlMs, svar });
 		svar.catch(() => {
 			if (cache.get(sti)?.svar === svar) cache.delete(sti);
 		});
 		return svar as Promise<T>;
 	};
-}
-
-/** Kaster `UGYLDIG_SVAR` når svaret ikke har formen klienten venter. */
-export function krev(ok: unknown, navn: string): asserts ok {
-	if (!ok) throw new KildeFeil('UGYLDIG_SVAR', `${navn} svarte med en ukjent form.`);
 }

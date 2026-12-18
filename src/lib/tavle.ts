@@ -19,6 +19,7 @@ export const FLISER: FlisId[] = [
 export type KildeNavn = 'Varebok' | 'Shopify' | 'Postkassa' | 'Broa' | 'Sentralen';
 
 export interface UtsolgtVare {
+	sku: string;
 	navn: string;
 	merke: string;
 	solgt3mnd: number;
@@ -47,7 +48,7 @@ export interface PaaVei {
 
 export interface Planlagt {
 	sum: number;
-	utkast: { leverandor: string; maaned: string; sum: number }[];
+	utkast: { nummer: string; leverandor: string; maaned: string; sum: number }[];
 	fraktAvklart: boolean;
 }
 
@@ -67,7 +68,8 @@ export interface Kunder {
 
 export interface Lager {
 	verdi: number;
-	verdiForrigeMaaned: number;
+	/** Null når det ikke finnes tall for utgangen av forrige måned. */
+	verdiForrigeMaaned: number | null;
 	/** Lagerverdi ved utgangen av hver måned, eldste først, 12 måneder. */
 	perMaaned: { maaned: string; verdi: number }[];
 }
