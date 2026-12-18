@@ -52,7 +52,9 @@ i `passkeys` og `sessions` på Railway og bruk `/oppsett` igjen.
 
 Railway-prosjektet `sentralen`: tjenesten `sentralen` (fra `main`, `railway.json`) og Postgres.
 Migreringene kjøres før hver deploy (`preDeployCommand`). Det nattlige bildet tas av en egen
-cron-tjeneste fra samme repo med startkommandoen `npm run bilde` og samme variabler. Tjenesten sover når ingen bruker den
+cron-tjeneste fra samme repo med konfigurasjonen `railway.bilde.json` (Settings → Config-as-code
+→ `/railway.bilde.json`): `npm run bilde` kl. 21.55 UTC hver dag, uten helsesjekk. Den trenger
+`DATABASE_URL` og `VAREBOK_API_KEY`. Tjenesten sover når ingen bruker den
 (`sleepApplication`), så den koster nesten ingenting. Helsesjekk på `/health`.
 
 ## Lokalt

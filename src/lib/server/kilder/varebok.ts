@@ -12,6 +12,8 @@ import type { Varebok } from './types.ts';
  */
 
 const UTSOLGT_RADER = 6;
+/** Høyst så mange sider à 200 planlagte utkast. */
+const MAKS_SIDER = 10;
 /** Dager historikk: nok til utgangen av måneden for tolv måneder siden. */
 const HISTORIKK_DAGER = 400;
 
@@ -39,6 +41,7 @@ interface PaaVeiSvar {
 }
 
 interface OrdrerSvar {
+	nextOffset?: number | null;
 	totals: { payableNok: number };
 	purchaseOrders: {
 		nr: string;
@@ -119,13 +122,23 @@ export function varebokKilde(
 		},
 
 		async planlagt(): Promise<Planlagt> {
-			const s = await hent<OrdrerSvar>(
-				'/api/v1/innkjopsordrer?status=utkast&planlagt=true&limit=200',
-				(s) => s.totals && Array.isArray(s.purchaseOrders)
-			);
-			const utkast = [...s.purchaseOrders].sort((a, b) =>
-				(a.expectedPaymentMonth ?? '9999').localeCompare(b.expectedPaymentMonth ?? '9999')
-			);
+			// Alle sidene: summen står i `totals`, men lista og fraktstatusen trenger hver ordre.
+			const sider: OrdrerSvar[] = [];
+			let offset: number | null = 0;
+			while (offset !== null && sider.length < MAKS_SIDER) {
+				const side: OrdrerSvar = await hent<OrdrerSvar>(
+					`/api/v1/innkjopsordrer?status=utkast&planlagt=true&limit=200${offset ? `&offset=${offset}` : ''}`,
+					(s) => s.totals && Array.isArray(s.purchaseOrders)
+				);
+				sider.push(side);
+				offset = typeof side.nextOffset === 'number' ? side.nextOffset : null;
+			}
+			const s = sider[0];
+			const utkast = sider
+				.flatMap((side) => side.purchaseOrders)
+				.sort((a, b) =>
+					(a.expectedPaymentMonth ?? '9999').localeCompare(b.expectedPaymentMonth ?? '9999')
+				);
 			return {
 				sum: Math.round(s.totals.payableNok),
 				fraktAvklart: utkast.every((o) => !o.unclarified?.length),
