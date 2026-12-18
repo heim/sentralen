@@ -144,6 +144,22 @@
 			<span class="chip">Broa · <b>{tavle.status.broaIkkeBokfort}</b> ikke bokført</span>
 		{/if}
 		<a href="https://admin.shopify.com">Shopify</a>
+		<a href="/innstillinger" class="tannhjul" aria-label="Innstillinger" title="Innstillinger">
+			<svg
+				width="16"
+				height="16"
+				viewBox="0 0 24 24"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="1.8"
+				aria-hidden="true"
+			>
+				<circle cx="12" cy="12" r="3" />
+				<path
+					d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"
+				/>
+			</svg>
+		</a>
 		<form method="POST" action="/logg-ut">
 			<button type="submit" class="ut">Logg ut</button>
 		</form>
@@ -154,7 +170,8 @@
 	<div class="dummy" role="note">
 		<b>Dummy-data:</b>
 		{liste(tavle.ikkeKoblet)}
-		er ikke koblet til ennå. Flisene merket «dummy» viser ikke ekte tall.
+		er ikke koblet til ennå. Flisene merket «dummy» viser ikke ekte tall. Nøklene legges inn under
+		<a href="/innstillinger">Innstillinger</a>.
 	</div>
 {/if}
 
@@ -449,6 +466,11 @@
 	}
 	.lenker form {
 		margin: 0;
+	}
+	.lenker .tannhjul {
+		display: inline-flex;
+		align-items: center;
+		padding: 10px;
 	}
 	.lenker .nede {
 		color: #ffd79a;

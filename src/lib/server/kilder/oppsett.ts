@@ -1,6 +1,7 @@
 import type { KildeNavn } from '#lib/tavle.ts';
 import { errorCode } from '@kreativtorke/common/logg';
 import { config } from '../config.ts';
+import type { Oppsett } from '../innstillinger.ts';
 import { hentBilder } from '../lagerverdi.ts';
 import { log } from '../log.ts';
 import { dummyKilder } from './dummy.ts';
@@ -13,18 +14,24 @@ const REKKEFOLGE: KildeNavn[] = ['Varebok', 'Shopify', 'Postkassa', 'Broa'];
 
 /**
  * Kildene tavla bruker: en ekte klient der nøkkelen er satt, ellers dummy-dataene, merket. Shopify
- * og Broa er dummy til de har sine lese-API-er. `fetch` er for testene (de falske tjenestene).
+ * og Broa er dummy til de har sine lese-API-er. `oppsett` er adressene og nøklene fra innstillingene
+ * (`lesOppsett`); uten det brukes miljøet. `fetch` er for testene (de falske tjenestene).
  */
-export function lagKilder(fetch: { varebok?: Fetch; postkassa?: Fetch } = {}): Kilder {
+export function lagKilder(
+	fetch: { varebok?: Fetch; postkassa?: Fetch } = {},
+	oppsett?: Oppsett
+): Kilder {
+	const v = oppsett?.varebok ?? { url: config.varebokUrl, nokkel: config.varebokApiKey };
+	const p = oppsett?.postkassa ?? { url: config.postkassaUrl, nokkel: config.postkassaApiKey };
 	const dummy = dummyKilder();
 	const ikkeKoblet = new Set<KildeNavn>(['Shopify', 'Broa']);
 
-	const varebok = config.varebokApiKey
+	const varebok = v.nokkel
 		? varebokKilde(
 				lagHenter({
 					navn: 'Varebok',
-					url: config.varebokUrl,
-					nokkel: config.varebokApiKey,
+					url: v.url,
+					nokkel: v.nokkel,
 					fetch: fetch.varebok
 				}),
 				hentBilder
@@ -32,12 +39,12 @@ export function lagKilder(fetch: { varebok?: Fetch; postkassa?: Fetch } = {}): K
 		: null;
 	if (!varebok) ikkeKoblet.add('Varebok');
 
-	const postkassa = config.postkassaApiKey
+	const postkassa = p.nokkel
 		? postkassaKilde(
 				lagHenter({
 					navn: 'Postkassa',
-					url: config.postkassaUrl,
-					nokkel: config.postkassaApiKey,
+					url: p.url,
+					nokkel: p.nokkel,
 					fetch: fetch.postkassa
 				})
 			)
