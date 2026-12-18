@@ -50,7 +50,7 @@ function tekst(html: string) {
 	return html
 		.replace(/<!--.*?-->/g, '')
 		.replace(/<[^>]+>/g, ' ')
-		.replace(/\s+/g, ' ')
+		.replace(/[ \t\r\n]+/g, ' ')
 		.trim();
 }
 
@@ -190,15 +190,15 @@ describe('AC-5: teksten i flisene kan merkes', () => {
 	test('AC-5: bare grepet er dragbart, ikke hele flisen', async () => {
 		const html = side(await tavle());
 		expect(html).not.toMatch(/<section[^>]*draggable/);
-		expect(
-			html.match(/class="grep"[^>]*draggable="true"|draggable="true"[^>]*class="grep"/g)
-		).toHaveLength(7);
+		expect(html.match(/<span class="grep[ "][^>]*draggable="true"/g)).toHaveLength(7);
 	});
 });
 
 describe('AC-6: «på vei» står på egen linje i utsolgt-tabellen', () => {
 	test('AC-6: dagene og «på vei» er to elementer, så kolonnen ikke brekker midt i', async () => {
 		const html = side(await tavle());
-		expect(html).toMatch(/36 d<\/span>\s*(<!---->)?\s*<span class="paavei[^"]*">på vei<\/span>/);
+		expect(html).toMatch(
+			/36 d<\/span>\s*(<!--[^>]*-->)?\s*<span class="paavei[^"]*">på vei<\/span>/
+		);
 	});
 });
