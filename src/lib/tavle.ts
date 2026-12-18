@@ -112,6 +112,42 @@ export interface Tavle {
 	hentet: string;
 }
 
+export const MAANEDER = [
+	'jan',
+	'feb',
+	'mar',
+	'apr',
+	'mai',
+	'jun',
+	'jul',
+	'aug',
+	'sep',
+	'okt',
+	'nov',
+	'des'
+];
+
+/**
+ * Tolv plasser for månedsgrafen, som slutter på den siste måneden i `perMaaned` (denne måneden).
+ * En måned uten tall får `null`, så grafen holder plassen og tegner et hull i stedet for å trekke
+ * linjen rett over den.
+ */
+export function maanedsplasser(perMaaned: { maaned: string; verdi: number }[]): {
+	etiketter: string[];
+	verdier: (number | null)[];
+} {
+	const siste = MAANEDER.indexOf(perMaaned.at(-1)?.maaned ?? '');
+	if (siste < 0)
+		return { etiketter: perMaaned.map((m) => m.maaned), verdier: perMaaned.map((m) => m.verdi) };
+	const etiketter = Array.from({ length: 12 }, (_, i) => MAANEDER[(siste + 1 + i) % 12]);
+	const verdier: (number | null)[] = etiketter.map(() => null);
+	for (const m of perMaaned) {
+		const i = etiketter.indexOf(m.maaned);
+		if (i >= 0) verdier[i] = m.verdi;
+	}
+	return { etiketter, verdier };
+}
+
 /** Hele kroner med mellomrom som tusenskille: 30 926 kr. */
 export function kr(n: number): string {
 	const tall = Math.round(Math.abs(n))

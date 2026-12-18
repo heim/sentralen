@@ -1,4 +1,4 @@
-import type { Lager } from '#lib/tavle.ts';
+import { MAANEDER, type Lager } from '#lib/tavle.ts';
 import { db } from './db.ts';
 import { lesOppsett } from './innstillinger.ts';
 import { KildeFeil, lagHenter, type Fetch, type Henter } from './kilder/http.ts';
@@ -61,21 +61,6 @@ export async function nattligBilde(valg: { fetch?: Fetch } = {}): Promise<Lagerv
 	`;
 	return lv;
 }
-
-const MAANEDER = [
-	'jan',
-	'feb',
-	'mar',
-	'apr',
-	'mai',
-	'jun',
-	'jul',
-	'aug',
-	'sep',
-	'okt',
-	'nov',
-	'des'
-];
 
 /** ÅÅÅÅ-MM-DD `dager` dager før `iso`. */
 export function dagerFor(iso: string, dager: number): string {

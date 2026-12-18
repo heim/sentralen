@@ -1,7 +1,17 @@
 <script lang="ts">
 	import Linje from '#lib/components/Linje.svelte';
 	import Stolper from '#lib/components/Stolper.svelte';
-	import { dato, endring, flytt, gyldigRekkefolge, kr, FLISER, type FlisId } from '#lib/tavle.ts';
+	import {
+		dato,
+		endring,
+		flytt,
+		gyldigRekkefolge,
+		kr,
+		maanedsplasser,
+		FLISER,
+		type FlisId,
+		type KildeNavn
+	} from '#lib/tavle.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -63,6 +73,25 @@
 		return navn.length > 1 ? `${navn.slice(0, -1).join(', ')} og ${navn.at(-1)}` : navn.join('');
 	}
 
+	/** Koblet til, men svarte ikke: da sier brikken det i stedet for å forsvinne. */
+	function svarerIkke(kilde: KildeNavn, tall: number | null | undefined) {
+		return tall == null && !tavle.ikkeKoblet.includes(kilde);
+	}
+
+	/** Grepet drar hele flisen, så resten av flisen er fri til å merke tekst i. */
+	function startDra(id: FlisId, e: DragEvent) {
+		const flis = (e.currentTarget as HTMLElement).closest('section');
+		if (e.dataTransfer) {
+			e.dataTransfer.setData('text/plain', id);
+			e.dataTransfer.effectAllowed = 'move';
+			if (flis) {
+				const r = flis.getBoundingClientRect();
+				e.dataTransfer.setDragImage(flis, e.clientX - r.left, e.clientY - r.top);
+			}
+		}
+		drar = id;
+	}
+
 	function dagerFarge(dager: number | null, paaVei: boolean) {
 		if (paaVei) return 'var(--good)';
 		if (dager === null) return 'var(--muted)';
@@ -103,9 +132,13 @@
 			<a href="https://postkassa.krto.no">
 				Postkassa · <b>{tavle.status.postkassaUbesvart}</b> ubesvart
 			</a>
+		{:else if svarerIkke('Postkassa', tavle.status?.postkassaUbesvart)}
+			<a href="https://postkassa.krto.no" class="nede">Postkassa · svarer ikke</a>
 		{/if}
 		{#if tavle.status?.varebokPaaVei != null}
 			<a href="https://varebok.no">Varebok · <b>{tavle.status.varebokPaaVei}</b> på vei inn</a>
+		{:else if svarerIkke('Varebok', tavle.status?.varebokPaaVei)}
+			<a href="https://varebok.no" class="nede">Varebok · svarer ikke</a>
 		{/if}
 		{#if tavle.status?.broaIkkeBokfort != null}
 			<span class="chip">Broa · <b>{tavle.status.broaIkkeBokfort}</b> ikke bokført</span>
@@ -146,7 +179,8 @@
 	<div class="tittelrad">
 		<h1>{hilsen}</h1>
 		<div class="hjelp">
-			<span>Dra flisene for å flytte dem</span>
+			<span class="mus">Dra i ⋮⋮ for å flytte flisene</span>
+			<span class="beroring">Flytt flisene med pilene</span>
 			<button type="button" class="knapp" onclick={() => lagre([...FLISER])}>
 				Tilbakestill rekkefølgen
 			</button>
@@ -161,14 +195,8 @@
 				class:bred={meta[id].bred}
 				class:drar={drar === id}
 				class:over={over === id && drar !== null && drar !== id}
-				draggable="true"
 				aria-labelledby="t-{id}"
 				role="group"
-				ondragstart={(e) => {
-					e.dataTransfer?.setData('text/plain', id);
-					if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
-					drar = id;
-				}}
 				ondragover={(e) => {
 					e.preventDefault();
 					over = id;
@@ -198,85 +226,109 @@
 						>
 							›
 						</button>
-						<span class="grep" aria-hidden="true">⋮⋮</span>
+						<span
+							class="grep"
+							aria-hidden="true"
+							draggable="true"
+							title="Dra for å flytte"
+							ondragstart={(e) => startDra(id, e)}
+						>
+							⋮⋮
+						</span>
 					</div>
 				</div>
 
 				{#if !flis.ok}
-					<p class="feil">{flis.kilde} svarte ikke. Prøv igjen om litt.</p>
+					<p class="feil">
+						{flis.kilde} svarte ikke.
+						<a href="/" data-sveltekit-reload>Prøv igjen</a>
+					</p>
 				{:else if flis.id === 'utsolgt'}
 					{@const d = flis.data}
-					<div class="tabell">
-						<table>
-							<thead>
-								<tr>
-									<th>Vare</th><th class="h">Solgt 3 mnd</th><th class="h">Sist kjøpt inn</th>
-								</tr>
-							</thead>
-							<tbody>
-								{#each d.varer as v (v.sku)}
+					{#if d.varer.length === 0}
+						<p class="tom">Ingen utsolgte varer selger nå.</p>
+					{:else}
+						<div class="tabell">
+							<table>
+								<thead>
 									<tr>
-										<td>
-											<div class="vnavn">{v.navn}</div>
-											<div class="muted small">{v.merke}</div>
-										</td>
-										<td class="h sterk">{v.solgt3mnd}</td>
-										<td class="h" style="color: {dagerFarge(v.dagerSidenInnkjop, v.paaVei)}">
-											{v.dagerSidenInnkjop === null ? '–' : `${v.dagerSidenInnkjop} d`}{v.paaVei
-												? ' · på vei'
-												: ''}
-										</td>
+										<th>Vare</th><th class="h">Solgt 3 mnd</th><th class="h">Sist kjøpt inn</th>
 									</tr>
-								{/each}
-							</tbody>
-						</table>
-					</div>
+								</thead>
+								<tbody>
+									{#each d.varer as v (v.sku)}
+										<tr>
+											<td>
+												<div class="vnavn">{v.navn}</div>
+												<div class="muted small">{v.merke}</div>
+											</td>
+											<td class="h sterk">{v.solgt3mnd}</td>
+											<td class="h" style="color: {dagerFarge(v.dagerSidenInnkjop, v.paaVei)}">
+												<span>
+													{v.dagerSidenInnkjop === null ? '–' : `${v.dagerSidenInnkjop} d`}
+												</span>
+												{#if v.paaVei}<span class="paavei small">på vei</span>{/if}
+											</td>
+										</tr>
+									{/each}
+								</tbody>
+							</table>
+						</div>
+					{/if}
 					<p class="fot">
 						{d.antall} varer er utsolgt og selger fortsatt · raskest først ·
 						<a href="https://varebok.no">Se alle i Varebok</a>
 					</p>
 				{:else if flis.id === 'paavei'}
 					{@const d = flis.data}
-					<div class="tallrad">
-						<span class="stort">{kr(d.sum)}</span>
-						{#if d.iRute}<span class="merkelapp god">I rute</span>{:else}<span
-								class="merkelapp varsel"
-							>
-								Forsinket
-							</span>{/if}
-					</div>
-					<p class="muted">
-						{d.ordrer.length}
-						{d.ordrer.length === 1 ? 'ordre' : 'ordrer'} · {d.ordrer.reduce(
-							(s, o) => s + o.linjer,
-							0
-						)} linjer
-					</p>
-					{#each d.ordrer as o (o.nummer)}
-						<div class="linje">
-							<div class="mellom">
-								<span><span class="mono po">{o.nummer}</span> · {o.leverandor}</span><span>
-									{o.ventet ? dato(o.ventet) : 'uten dato'}
-								</span>
-							</div>
-							<div class="muted">{o.frakt}</div>
+					{#if d.ordrer.length === 0}
+						<p class="tom">Ingenting på vei inn.</p>
+					{:else}
+						<div class="tallrad">
+							<span class="stort">{kr(d.sum)}</span>
+							{#if d.iRute}<span class="merkelapp god">I rute</span>{:else}<span
+									class="merkelapp varsel"
+								>
+									Forsinket
+								</span>{/if}
 						</div>
-					{/each}
+						<p class="muted">
+							{d.ordrer.length}
+							{d.ordrer.length === 1 ? 'ordre' : 'ordrer'} · {d.ordrer.reduce(
+								(s, o) => s + o.linjer,
+								0
+							)} linjer
+						</p>
+						{#each d.ordrer as o (o.nummer)}
+							<div class="linje">
+								<div class="mellom">
+									<span><span class="mono po">{o.nummer}</span> · {o.leverandor}</span><span>
+										{o.ventet ? dato(o.ventet) : 'uten dato'}
+									</span>
+								</div>
+								<div class="muted">{o.frakt}</div>
+							</div>
+						{/each}
+					{/if}
 				{:else if flis.id === 'planlagt'}
 					{@const d = flis.data}
-					<div class="stort">{kr(d.sum)}</div>
-					<p class="muted">{d.utkast.length} utkast i betalingsplanen</p>
-					{#each d.utkast as u (u.nummer)}
-						<div class="linje mellom">
-							<span>{u.leverandor} · <span class="muted">{u.maaned}</span></span><span
-								class="sterk"
-							>
-								{kr(u.sum)}
-							</span>
-						</div>
-					{/each}
-					{#if !d.fraktAvklart}
-						<p class="fot varseltekst">Frakt eller toll er ikke avklart på alle</p>
+					{#if d.utkast.length === 0}
+						<p class="tom">Ingen planlagte innkjøp.</p>
+					{:else}
+						<div class="stort">{kr(d.sum)}</div>
+						<p class="muted">{d.utkast.length} utkast i betalingsplanen</p>
+						{#each d.utkast as u (u.nummer)}
+							<div class="linje mellom">
+								<span>{u.leverandor} · <span class="muted">{u.maaned}</span></span><span
+									class="sterk"
+								>
+									{kr(u.sum)}
+								</span>
+							</div>
+						{/each}
+						{#if !d.fraktAvklart}
+							<p class="fot varseltekst">Frakt eller toll er ikke avklart på alle</p>
+						{/if}
 					{/if}
 				{:else if flis.id === 'salg'}
 					{@const d = flis.data}
@@ -327,17 +379,26 @@
 					<p class="fot">Siste 2 måneder · blått nye, oransje tilbakevendende</p>
 				{:else if flis.id === 'lager'}
 					{@const d = flis.data}
+					{@const p = maanedsplasser(d.perMaaned)}
+					{@const tall = d.perMaaned.map((m) => m.verdi)}
 					<div class="stort">{kr(d.verdi)}</div>
 					<p class="muted">
-						Lagerverdi til landed cost · {endring(d.verdi, d.verdiForrigeMaaned ?? 0)} siste måned
+						Lagerverdi til landed cost{d.verdiForrigeMaaned !== null
+							? ` · ${endring(d.verdi, d.verdiForrigeMaaned)} siste måned`
+							: ''}
 					</p>
 					<div class="graf">
 						<Linje
-							verdier={d.perMaaned.map((m) => m.verdi)}
-							etiketter={d.perMaaned.map((m) => m.maaned)}
+							verdier={p.verdier}
+							etiketter={p.etiketter}
 							label="Lagerverdi, siste 12 måneder"
 						/>
 					</div>
+					{#if tall.length > 1}
+						<p class="fot spenn">
+							lavest {kr(Math.min(...tall))} · høyest {kr(Math.max(...tall))}
+						</p>
+					{/if}
 					<p class="fot">Bakover regnet fra innkjøp og salg, så nattlige bilder</p>
 				{:else if flis.id === 'angrerett'}
 					{@const d = flis.data}
@@ -354,7 +415,8 @@
 				{/if}
 
 				<p class="kilde">
-					{flis.kilde}{flis.dummy ? ' · dummy' : ''} · hentet {hentetKl(flis.hentet)}
+					{flis.kilde}{flis.dummy ? ' · dummy' : ''} · {flis.ok ? 'hentet' : 'prøvd'}
+					{hentetKl(flis.hentet)}
 				</p>
 			</section>
 		{/each}
@@ -409,6 +471,9 @@
 		display: inline-flex;
 		align-items: center;
 		padding: 10px;
+	}
+	.lenker .nede {
+		color: #ffd79a;
 	}
 	.ut {
 		border: 0;
@@ -469,11 +534,7 @@
 		padding: 16px 18px;
 		display: flex;
 		flex-direction: column;
-		cursor: grab;
 		min-width: 0;
-	}
-	.flis:active {
-		cursor: grabbing;
 	}
 	.flis.bred {
 		grid-column: span 2;
@@ -521,7 +582,7 @@
 		border: 0;
 		border-radius: 4px;
 		background: transparent;
-		color: var(--faint);
+		color: var(--muted);
 		font-size: 18px;
 		line-height: 1;
 		cursor: pointer;
@@ -536,10 +597,37 @@
 		cursor: default;
 	}
 	.grep {
-		color: var(--faint);
+		color: var(--muted);
 		font-size: 16px;
 		letter-spacing: -2px;
-		padding-left: 4px;
+		padding: 4px 6px 4px 8px;
+		border-radius: 4px;
+		cursor: grab;
+		user-select: none;
+	}
+	.grep:hover {
+		background: var(--well);
+		color: var(--ink);
+	}
+	.grep:active {
+		cursor: grabbing;
+	}
+	.beroring {
+		display: none;
+	}
+	/* Berøringsskjerm: ingen dra og slipp, større piler. */
+	@media (pointer: coarse) {
+		.mus,
+		.grep {
+			display: none;
+		}
+		.beroring {
+			display: inline;
+		}
+		.flytt button {
+			width: 44px;
+			height: 44px;
+		}
 	}
 	p {
 		margin: 0;
@@ -564,6 +652,21 @@
 	}
 	.h {
 		text-align: right;
+	}
+	td.h span {
+		white-space: nowrap;
+	}
+	.paavei {
+		display: block;
+	}
+	th {
+		white-space: nowrap;
+	}
+	.tom {
+		color: var(--muted);
+	}
+	.spenn {
+		margin-top: 4px;
 	}
 	.vnavn {
 		font-weight: 500;
