@@ -58,8 +58,14 @@
 		over = null;
 	}
 
-	function dagerFarge(dager: number, paaVei: boolean) {
+	/** «Shopify, Postkassa og Broa». */
+	function liste(navn: string[]) {
+		return navn.length > 1 ? `${navn.slice(0, -1).join(', ')} og ${navn.at(-1)}` : navn.join('');
+	}
+
+	function dagerFarge(dager: number | null, paaVei: boolean) {
 		if (paaVei) return 'var(--good)';
+		if (dager === null) return 'var(--muted)';
 		if (dager > 180) return 'var(--bad)';
 		if (dager > 60) return 'var(--warn)';
 		return 'var(--muted)';
@@ -93,11 +99,15 @@
 		<span class="under">Synthshop · driftstavla</span>
 	</div>
 	<nav class="lenker" aria-label="Appene">
-		{#if tavle.status}
+		{#if tavle.status?.postkassaUbesvart != null}
 			<a href="https://postkassa.krto.no">
 				Postkassa · <b>{tavle.status.postkassaUbesvart}</b> ubesvart
 			</a>
+		{/if}
+		{#if tavle.status?.varebokPaaVei != null}
 			<a href="https://varebok.no">Varebok · <b>{tavle.status.varebokPaaVei}</b> på vei inn</a>
+		{/if}
+		{#if tavle.status?.broaIkkeBokfort != null}
 			<span class="chip">Broa · <b>{tavle.status.broaIkkeBokfort}</b> ikke bokført</span>
 		{/if}
 		<a href="https://admin.shopify.com">Shopify</a>
@@ -109,8 +119,9 @@
 
 {#if tavle.dummy}
 	<div class="dummy" role="note">
-		<b>Versjon 0.5 med dummy-data.</b> Tallene under er ikke ekte ennå. De kobles til Varebok, Shopify,
-		Postkassa og Broa i neste steg.
+		<b>Dummy-data:</b>
+		{liste(tavle.ikkeKoblet)}
+		er ikke koblet til ennå. Flisene merket «dummy» viser ikke ekte tall.
 	</div>
 {/if}
 
@@ -186,7 +197,7 @@
 								</tr>
 							</thead>
 							<tbody>
-								{#each d.varer as v (v.navn + v.merke)}
+								{#each d.varer as v (v.sku)}
 									<tr>
 										<td>
 											<div class="vnavn">{v.navn}</div>
@@ -194,7 +205,9 @@
 										</td>
 										<td class="h sterk">{v.solgt3mnd}</td>
 										<td class="h" style="color: {dagerFarge(v.dagerSidenInnkjop, v.paaVei)}">
-											{v.dagerSidenInnkjop} d{v.paaVei ? ' · på vei' : ''}
+											{v.dagerSidenInnkjop === null ? '–' : `${v.dagerSidenInnkjop} d`}{v.paaVei
+												? ' · på vei'
+												: ''}
 										</td>
 									</tr>
 								{/each}
@@ -202,7 +215,7 @@
 						</table>
 					</div>
 					<p class="fot">
-						{d.antall} varer er utsolgt og har solgt de siste 3 månedene ·
+						{d.antall} varer er utsolgt og selger fortsatt · raskest først ·
 						<a href="https://varebok.no">Se alle i Varebok</a>
 					</p>
 				{:else if flis.id === 'paavei'}
@@ -226,7 +239,7 @@
 						<div class="linje">
 							<div class="mellom">
 								<span><span class="mono po">{o.nummer}</span> · {o.leverandor}</span><span>
-									{dato(o.ventet)}
+									{o.ventet ? dato(o.ventet) : 'uten dato'}
 								</span>
 							</div>
 							<div class="muted">{o.frakt}</div>
@@ -236,7 +249,7 @@
 					{@const d = flis.data}
 					<div class="stort">{kr(d.sum)}</div>
 					<p class="muted">{d.utkast.length} utkast i betalingsplanen</p>
-					{#each d.utkast as u (u.leverandor + u.maaned)}
+					{#each d.utkast as u (u.nummer)}
 						<div class="linje mellom">
 							<span>{u.leverandor} · <span class="muted">{u.maaned}</span></span><span
 								class="sterk"
@@ -246,7 +259,7 @@
 						</div>
 					{/each}
 					{#if !d.fraktAvklart}
-						<p class="fot varseltekst">Frakt og toll er ikke avklart på noen av dem</p>
+						<p class="fot varseltekst">Frakt eller toll er ikke avklart på alle</p>
 					{/if}
 				{:else if flis.id === 'salg'}
 					{@const d = flis.data}
@@ -299,7 +312,7 @@
 					{@const d = flis.data}
 					<div class="stort">{kr(d.verdi)}</div>
 					<p class="muted">
-						Lagerverdi til landed cost · {endring(d.verdi, d.verdiForrigeMaaned)} siste måned
+						Lagerverdi til landed cost · {endring(d.verdi, d.verdiForrigeMaaned ?? 0)} siste måned
 					</p>
 					<div class="graf">
 						<Linje

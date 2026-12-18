@@ -1,14 +1,14 @@
 import type { Flis, FlisData, FlisId, KildeNavn, Tavle } from '#lib/tavle.ts';
 import { errorCode } from '@kreativtorke/common/logg';
-import { dummyKilder } from './kilder/dummy.ts';
+import { lagKilder } from './kilder/oppsett.ts';
 import type { Kilder } from './kilder/types.ts';
 import { log } from './log.ts';
 
-/** Kildene appen bruker. I 0.5 bare dummy; de ekte klientene settes inn her. */
-let kilder: Kilder = dummyKilder();
+/** Kildene appen bruker, laget ved første visning etter nøklene i miljøet (`oppsett.ts`). */
+let kilder: Kilder | undefined;
 
-/** For testene. */
-export function brukKilder(k: Kilder) {
+/** For testene. `undefined` lager kildene på nytt fra miljøet ved neste visning. */
+export function brukKilder(k: Kilder | undefined) {
 	kilder = k;
 }
 
@@ -18,13 +18,15 @@ export function brukKilder(k: Kilder) {
  */
 export async function hentTavle(now = new Date()): Promise<Tavle> {
 	const hentet = now.toISOString();
-	const { varebok, shopify, dummy } = kilder;
+	kilder ??= lagKilder();
+	const { varebok, shopify, ikkeKoblet } = kilder;
 
 	async function flis<K extends FlisId>(
 		id: K,
 		kilde: KildeNavn,
 		hent: () => Promise<FlisData[K]>
 	): Promise<Flis<K>> {
+		const dummy = ikkeKoblet.includes(kilde);
 		try {
 			return { id, ok: true, data: await hent(), kilde, hentet, dummy };
 		} catch (e) {
@@ -47,10 +49,12 @@ export async function hentTavle(now = new Date()): Promise<Tavle> {
 		})
 	]);
 
+	const fliser = { utsolgt, paavei, planlagt, salg, kunder, lager, angrerett };
 	return {
-		fliser: { utsolgt, paavei, planlagt, salg, kunder, lager, angrerett },
+		fliser,
 		status,
-		dummy,
+		dummy: Object.values(fliser).some((f) => f.dummy),
+		ikkeKoblet,
 		hentet
 	};
 }

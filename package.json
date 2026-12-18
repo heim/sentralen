@@ -1,7 +1,7 @@
 {
 	"name": "sentralen",
 	"private": true,
-	"version": "0.5.0",
+	"version": "0.6.0",
 	"type": "module",
 	"description": "Driftstavla for Synthshop",
 	"scripts": {
@@ -14,7 +14,8 @@
 		"lint": "prettier --check .",
 		"format": "prettier --write .",
 		"test": "vitest --run",
-		"verify": "npm run check && npm run lint && npm test"
+		"verify": "npm run check && npm run lint && npm test",
+		"bilde": "node --env-file-if-exists=.env scripts/bilde.ts"
 	},
 	"engines": {
 		"node": ">=24"

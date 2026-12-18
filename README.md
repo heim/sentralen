@@ -4,7 +4,9 @@ Driftstavla for Synthshop: én side, bare for eieren, med fliser for det som tre
 utsolgte varer som selger, varer på vei inn, planlagte innkjøp, salg, kunder, lagerverdi og
 angrerettrisiko – pluss tallene fra Postkassa, Varebok og Broa øverst.
 
-**Versjon 0.5:** hele tavla med dummy-data og innlogging med passkey. Ingen kall til andre tjenester.
+**Versjon 0.6:** Varebok-flisene og Postkassa-tallet i toppen er ekte når nøklene er satt; Shopify og
+Broa viser fortsatt dummy-data, tydelig merket. Svarene caches i 10 minutter, og et nattlig bilde
+lagrer lagerverdien.
 
 ## Stack
 
@@ -13,14 +15,16 @@ fra `@kreativtorke/common` (`passkey`, `okter`), logging fra `common/logg`.
 
 ## Struktur
 
-| Hvor                      | Hva                                                                               |
-| ------------------------- | --------------------------------------------------------------------------------- |
-| `src/lib/tavle.ts`        | Formen på tavla, formatering og rekkefølgen på flisene                            |
-| `src/lib/server/tavle.ts` | `hentTavle()`: henter alle flisene samtidig; en kilde som feiler, gir én tom flis |
-| `src/lib/server/kilder/`  | Grensesnittene mot Varebok, Shopify og driftsstatusen, og dummy-kildene           |
-| `src/lib/server/auth.ts`  | Passkey og økter for eieren, engangsnøkkelen for første passkey                   |
-| `src/routes/`             | Tavla (`/`), `/logg-inn`, `/oppsett`, `/logg-ut`, `/health`                       |
-| `migrations/`             | SQL-migreringene                                                                  |
+| Hvor                           | Hva                                                                                |
+| ------------------------------ | ---------------------------------------------------------------------------------- |
+| `src/lib/tavle.ts`             | Formen på tavla, formatering og rekkefølgen på flisene                             |
+| `src/lib/server/tavle.ts`      | `hentTavle()`: henter alle flisene samtidig; en kilde som feiler, gir én tom flis  |
+| `src/lib/server/kilder/`       | Klientene mot Varebok og Postkassa (med falske tjenester), cachen og dummy-kildene |
+| `src/lib/server/lagerverdi.ts` | Det nattlige bildet av lagerverdien og månedsgrafen                                |
+| `scripts/bilde.ts`             | `npm run bilde`: tar det nattlige bildet (cron på Railway)                         |
+| `src/lib/server/auth.ts`       | Passkey og økter for eieren, engangsnøkkelen for første passkey                    |
+| `src/routes/`                  | Tavla (`/`), `/logg-inn`, `/oppsett`, `/logg-ut`, `/health`                        |
+| `migrations/`                  | SQL-migreringene                                                                   |
 
 Rekkefølgen på flisene lagres i nettleseren (`localStorage`). Flisene kan dras, eller flyttes med
 pilknappene (tastatur og mobil).
@@ -39,11 +43,18 @@ i `passkeys` og `sessions` på Railway og bruk `/oppsett` igjen.
 | `SENTRALEN_ORIGIN`      | `https://sentralen.krto.no`. Passkeyene bindes til vertsnavnet |
 | `SENTRALEN_OWNER_EMAIL` | Eierens e-post, navnet på passkeyen                            |
 | `SENTRALEN_SETUP_TOKEN` | Engangsnøkkelen for første passkey (minst 24 tegn)             |
+| `VAREBOK_API_KEY`       | Lesenøkkelen fra varebok.no/innstillinger. Uten den: dummy     |
+| `VAREBOK_URL`           | Standard `https://varebok.no`                                  |
+| `POSTKASSA_API_KEY`     | `pk_api_…` fra Postkassas /innstillinger/api. Uten den: skjult |
+| `POSTKASSA_URL`         | Standard `https://postkassa.krto.no`                           |
 
 ## Drift
 
 Railway-prosjektet `sentralen`: tjenesten `sentralen` (fra `main`, `railway.json`) og Postgres.
-Migreringene kjøres før hver deploy (`preDeployCommand`). Tjenesten sover når ingen bruker den
+Migreringene kjøres før hver deploy (`preDeployCommand`). Det nattlige bildet tas av en egen
+cron-tjeneste fra samme repo med konfigurasjonen `railway.bilde.json` (Settings → Config-as-code
+→ `/railway.bilde.json`): `npm run bilde` kl. 21.55 UTC hver dag, uten helsesjekk. Den trenger
+`DATABASE_URL` og `VAREBOK_API_KEY`. Tjenesten sover når ingen bruker den
 (`sleepApplication`), så den koster nesten ingenting. Helsesjekk på `/health`.
 
 ## Lokalt
