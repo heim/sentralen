@@ -43,9 +43,10 @@ i `passkeys` og `sessions` på Railway og bruk `/oppsett` igjen.
 | `SENTRALEN_ORIGIN`      | `https://sentralen.krto.no`. Passkeyene bindes til vertsnavnet |
 | `SENTRALEN_OWNER_EMAIL` | Eierens e-post, navnet på passkeyen                            |
 | `SENTRALEN_SETUP_TOKEN` | Engangsnøkkelen for første passkey (minst 24 tegn)             |
-| `VAREBOK_API_KEY`       | Lesenøkkelen fra varebok.no/innstillinger. Uten den: dummy     |
+| `CREDENTIAL_ENC_KEY`    | 32 byte i base64. Krypterer nøklene lagt inn på /innstillinger |
+| `VAREBOK_API_KEY`       | Reserve når ingen nøkkel er lagt inn på /innstillinger         |
 | `VAREBOK_URL`           | Standard `https://varebok.no`                                  |
-| `POSTKASSA_API_KEY`     | `pk_api_…` fra Postkassas /innstillinger/api. Uten den: skjult |
+| `POSTKASSA_API_KEY`     | Reserve, som `VAREBOK_API_KEY`                                 |
 | `POSTKASSA_URL`         | Standard `https://postkassa.krto.no`                           |
 
 ## Drift

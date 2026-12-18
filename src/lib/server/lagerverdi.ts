@@ -1,6 +1,6 @@
 import type { Lager } from '#lib/tavle.ts';
-import { config } from './config.ts';
 import { db } from './db.ts';
+import { lesOppsett } from './innstillinger.ts';
 import { KildeFeil, lagHenter, type Fetch, type Henter } from './kilder/http.ts';
 
 /**
@@ -43,11 +43,12 @@ export async function hentBilder(fra: string): Promise<Bilde[]> {
  * ganger samme dag, står det siste. Henter alltid fersk, uten tavlas cache.
  */
 export async function nattligBilde(valg: { fetch?: Fetch } = {}): Promise<Lagerverdi> {
-	if (!config.varebokApiKey) throw new KildeFeil('MANGLER_NOKKEL', 'VAREBOK_API_KEY mangler.');
+	const { varebok } = await lesOppsett();
+	if (!varebok.nokkel) throw new KildeFeil('MANGLER_NOKKEL', 'Ingen nøkkel for Varebok.');
 	const hent = lagHenter({
 		navn: 'Varebok',
-		url: config.varebokUrl,
-		nokkel: config.varebokApiKey,
+		url: varebok.url,
+		nokkel: varebok.nokkel,
 		fetch: valg.fetch,
 		ttlMs: 0
 	});
